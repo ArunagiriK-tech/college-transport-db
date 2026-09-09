@@ -1,0 +1,14 @@
+# Composer dependencies
+/vendor/
+
+# Runtime logs
+/logs/
+*.log
+
+# Environment / secrets
+.env
+.env.*
+php_api/sms_config.php
+
+# Local configuration
+config.local.php

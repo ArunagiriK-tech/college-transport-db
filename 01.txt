@@ -1,0 +1,25 @@
+cd C:\college_transport_db
+
+php -S localhost:8000
+
+// Helper function to format phone number
+function formatPhone($phone) {
+    $phone = preg_replace('/[^0-9]/', '', $phone);
+    if (substr($phone, 0, 1) === '0') {
+        $phone = '91' . substr($phone, 1);
+    }
+    if (substr($phone, 0, 1) !== '+') {
+        $phone = '+' . $phone;
+    }
+    return $phone;
+}
+
+// Check if phone number exists
+function phoneExists($phone, $excludeUserId = null) {
+    global $usersCollection;
+    $query = ['phone' => $phone];
+    if ($excludeUserId) {
+        $query['_id'] = ['$ne' => new MongoDB\BSON\ObjectId($excludeUserId)];
+    }
+    return $usersCollection->findOne($query) !== null;
+}
