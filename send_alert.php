@@ -2,6 +2,7 @@
 // This script creates a notification and sends an SMS alert.
 require_once 'vendor/autoload.php'; // For Twilio
 require_once 'config.php';
+require_once __DIR__ . '/php_api/sms_config.php';
 use Twilio\Rest\Client;
 
 header('Content-Type: application/json');
@@ -63,21 +64,28 @@ $notificationsCollection->insertOne([
 ]);
 
 // --- 2. Send SMS via Twilio ---
-$account_sid = "[REDACTED_TWILIO_SID]"; // REPLACE with your SID
-$auth_token  = "[REDACTED_TWILIO_TOKEN]";               // REPLACE with your Token
-$twilio_number = "[REDACTED_TWILIO_PHONE]";                // REPLACE with your Twilio Number
-
 try {
-    $client = new Client($account_sid, $auth_token);
+    $client = new Client(
+        TWILIO_ACCOUNT_SID,
+        TWILIO_AUTH_TOKEN
+    );
+
     $client->messages->create($phone_number, [
-        'from' => $twilio_number, 
+        'from' => TWILIO_PHONE_NUMBER,
         'body' => $final_message
     ]);
-    
-    echo json_encode(['success' => true, 'message' => 'Alert sent successfully as a notification and SMS.']);
+
+    echo json_encode([
+        'success' => true,
+        'message' => 'Alert sent successfully as a notification and SMS.'
+    ]);
 
 } catch (Exception $e) {
-    // If SMS fails, the notification was still saved.
-    echo json_encode(['success' => false, 'message' => 'Notification saved, but SMS failed: ' . $e->getMessage()]);
+    error_log('Twilio SMS error: ' . $e->getMessage());
+
+    echo json_encode([
+        'success' => false,
+        'message' => 'Notification saved, but SMS failed.'
+    ]);
 }
 ?>

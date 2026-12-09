@@ -12,3 +12,21 @@ php_api/sms_config.php
 
 # Local configuration
 config.local.php
+# Local notes
+01.txt
+test.php
+
+# Local PHP configuration
+php.ini
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary and backup files
+*.bak
+*.tmp
+*.old

@@ -4,6 +4,30 @@ require_once 'config.php';
 
 $success = '';
 $error = '';
+$username = '';
+$phone = '';
+$role = '';
+$department = '';
+$busNumber = '';
+$licenseNumber = '';
+$studentId = '';
+$routeId = '';
+
+// Safely preload routes before HTML starts so HTML never breaks mid-render
+$availableRoutes = [];
+try {
+    if (isset($routesCollection)) {
+        $cursor = $routesCollection->find([], ['sort' => ['route_name' => 1]]);
+        foreach ($cursor as $r) {
+            $availableRoutes[] = [
+                'id' => (string)($r['_id'] ?? ''),
+                'name' => (string)($r['route_name'] ?? 'Unnamed Route')
+            ];
+        }
+    }
+} catch (Throwable $e) {
+    error_log("Error loading routes: " . $e->getMessage());
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = sanitize($_POST['username'] ?? '');
@@ -22,13 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Password must be at least 6 characters long.";
     } else {
         try {
-            // Check if username exists
             $existingUser = $usersCollection->findOne(['username' => $username]);
             
             if ($existingUser) {
                 $error = "Username already exists!";
             } else {
-                // If phone provided, validate and check uniqueness
                 $formattedPhone = null;
                 if (!empty($phone)) {
                     $formattedPhone = formatPhone($phone);
@@ -36,7 +58,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!preg_match('/^\+[1-9]\d{1,14}$/', $formattedPhone)) {
                         $error = "Invalid phone number format. Use: 9876543210";
                     } else {
-                        // Check if phone already exists
                         $existingPhone = $usersCollection->findOne(['phone' => $formattedPhone]);
                         if ($existingPhone) {
                             $error = "Phone number already registered!";
@@ -55,7 +76,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'status' => 'active'
                     ];
                     
-                    // Add phone if provided
                     if ($formattedPhone) {
                         $userData['phone'] = $formattedPhone;
                     }
@@ -90,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $result = $usersCollection->insertOne($userData);
                         
                         if ($result->getInsertedCount() > 0) {
-                            $success = "✅ Registration successful! Login with username: <strong>{$username}</strong>";
+                            $success = "✅ Registration successful! Login with username: <strong>" . htmlspecialchars($username) . "</strong>";
                             $username = $phone = $department = $busNumber = $licenseNumber = $studentId = $routeId = '';
                             $role = '';
                         } else {
@@ -99,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $error = "Database error: " . $e->getMessage();
             error_log("Registration error: " . $e->getMessage());
         }
@@ -112,9 +132,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - CTMS</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
     <style>
+        * { box-sizing: border-box; }
+        body.login-body {
+            min-height: 100vh;
+            height: auto !important;
+            overflow-y: auto !important;
+            padding: 2rem 1rem !important;
+        }
+        .login-wrapper {
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+        }
+        .welcome-panel {
+            border-radius: 1rem 0 0 1rem;
+        }
+        .form-panel {
+            display: block !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            padding: 2rem !important;
+        }
+        .form-container {
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+        }
         .conditional-field { display: none; }
+        .submit-register-btn {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: 100%;
+            padding: 0.9rem 1rem;
+            margin-top: 1.25rem;
+            background-color: #2563eb;
+            color: #ffffff;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .submit-register-btn:hover {
+            background-color: #1d4ed8;
+        }
     </style>
 </head>
 <body class="login-body">
@@ -150,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             type="text" 
                             name="username" 
                             placeholder="Choose a unique username"
-                            value="<?= isset($username) ? htmlspecialchars($username) : '' ?>"
+                            value="<?= htmlspecialchars($username) ?>"
                             required
                         >
                     </div>
@@ -175,7 +240,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             name="phone" 
                             placeholder="9876543210"
                             pattern="[0-9]{10}"
-                            value="<?= isset($phone) ? htmlspecialchars($phone) : '' ?>"
+                            value="<?= htmlspecialchars($phone) ?>"
                         >
                         <small>Optional: Used for SMS notifications and forgot password</small>
                     </div>
@@ -184,11 +249,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <label for="role">Select Role *</label>
                         <select id="role" name="role" required onchange="toggleRoleFields()">
                             <option value="">--Select Role--</option>
-                            <option value="Admin">Admin</option>
-                            <option value="Transport In-charge">Transport In-charge</option>
-                            <option value="Driver">Driver</option>
-                            <option value="Security">Security</option>
-                            <option value="Student">Student</option>
+                            <option value="Admin" <?= $role === 'Admin' ? 'selected' : '' ?>>Admin</option>
+                            <option value="Transport In-charge" <?= $role === 'Transport In-charge' ? 'selected' : '' ?>>Transport In-charge</option>
+                            <option value="Driver" <?= $role === 'Driver' ? 'selected' : '' ?>>Driver</option>
+                            <option value="Security" <?= $role === 'Security' ? 'selected' : '' ?>>Security</option>
+                            <option value="Student" <?= $role === 'Student' ? 'selected' : '' ?>>Student</option>
                         </select>
                     </div>
 
@@ -201,6 +266,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 type="text" 
                                 name="department" 
                                 placeholder="e.g., North Wing"
+                                value="<?= htmlspecialchars($department) ?>"
                             >
                         </div>
                         <div class="input-group">
@@ -210,6 +276,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 type="text" 
                                 name="busNumber" 
                                 placeholder="e.g., TN45AB1234"
+                                value="<?= htmlspecialchars($busNumber) ?>"
                             >
                         </div>
                     </div>
@@ -223,6 +290,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 type="text" 
                                 name="licenseNumber" 
                                 placeholder="e.g., TN01 20230045678"
+                                value="<?= htmlspecialchars($licenseNumber) ?>"
                             >
                         </div>
                     </div>
@@ -236,27 +304,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 type="text" 
                                 name="studentId" 
                                 placeholder="e.g., 2403730420521005"
+                                value="<?= htmlspecialchars($studentId) ?>"
                             >
                         </div>
                         <div class="input-group">
                             <label for="routeId">Preferred Route (Optional)</label>
                             <select id="routeId" name="routeId">
                                 <option value="">-- Select Route --</option>
-                                <?php
-                                try {
-                                    $routes = $routesCollection->find([], ['sort' => ['route_name' => 1]]);
-                                    foreach ($routes as $route) {
-                                        echo '<option value="' . $route['_id'] . '">' . htmlspecialchars($route['route_name']) . '</option>';
-                                    }
-                                } catch (Exception $e) {
-                                    error_log("Error loading routes: " . $e->getMessage());
-                                }
-                                ?>
+                                <?php foreach ($availableRoutes as $r): ?>
+                                    <option value="<?= htmlspecialchars($r['id']) ?>" <?= $routeId === $r['id'] ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($r['name']) ?>
+                                    </option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-primary">Register</button>
+                    <button type="submit" class="submit-register-btn">Register Account</button>
                     <p class="register-link">Already have an account? <a href="index.php">Login here</a></p>
                 </form>
             </div>

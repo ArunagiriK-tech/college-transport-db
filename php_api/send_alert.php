@@ -88,7 +88,7 @@ try {
             // Send SMS if requested
             if ($send_sms && isset($admin['phone'])) {
                 try {
-                    require_once 'sms_config.php';
+                    require_once __DIR__ . '/sms_config.php';
                     
                     $smsText = "CTMS ALERT: {$alert_type} from {$_SESSION['username']}. {$subject}. Bus: {$bus_number}. Location: {$location}";
                     
